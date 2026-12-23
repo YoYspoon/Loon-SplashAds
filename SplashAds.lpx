@@ -1,0 +1,81 @@
+#!name = 开屏与摇一摇广告拦截
+#!desc = v0.1.0 测试版｜聚合维护｜拦截已知开屏广告接口与素材，减少相关摇一摇跳转；每个 App 独立开关。
+#!author = ChatGPT
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-23
+#!tag = 广告拦截
+#!type = normal
+
+# 仅处理明确的广告接口或素材，不屏蔽通用登录、定位、支付接口。
+# 公开规则改写为 Loon 新版 Rewrite；接口有效性未经当前手机实测。
+# 新增 App 时在 Argument、Rewrite、MitM 三段追加；文件路径保持不变。
+# 关闭某个开关只停止其 Rewrite，MitM 域名仍由插件声明。
+# 语法：https://nsloon.app/docs/Rewrite/rewrite_v2/
+
+[Argument]
+mihome = switch,true,tag=米家,desc=开屏广告接口
+meituan = switch,true,tag=美团,desc=开屏配置及素材请求
+meituanfood = switch,true,tag=美团外卖接口,desc=美团内外卖服务的开屏接口
+dianping = switch,true,tag=大众点评,desc=开屏配置
+baidumap = switch,true,tag=百度地图,desc=已知开屏广告素材
+qqmap = switch,true,tag=腾讯地图,desc=已知开屏广告素材
+qqmusic = switch,true,tag=QQ音乐,desc=已知开屏广告素材
+keep = switch,true,tag=Keep,desc=广告预加载接口
+qunar = switch,true,tag=去哪儿旅行,desc=开屏广告接口
+railway = switch,true,tag=铁路12306,desc=专用广告域名；可能仍有倒计时
+kfc = switch,true,tag=肯德基,desc=广告素材目录
+cmcc = switch,false,tag=中国移动（试验）,desc=资源目录级拦截；默认关闭以降低误伤
+
+[Rewrite]
+# --- 米家 ---
+# 接口参考：https://github.com/AEtso/Loon/blob/master/Plugins/myblockads.plugin
+request if ${mihome} == true && ${url} ~= /^https?:\/\/home\.mi\.com\/cgi-op\/api\/v1\/recommendation\/openingBanner(?:[?\/]|$)/ then reject_dict(200)
+
+# --- 美团 / 美团外卖 ---
+# 接口参考：https://github.com/ihxperfect/loon-plugin/blob/main/startingad.plugin
+# 只拦截命名为开屏的接口，不拦截 loadInfo、订单、定位或通用 CDN。
+request if ${meituan} == true && ${url} ~= /^https?:\/\/www\.meituan\.com\/api\/v\d+\/appstatus\?ad(?:[=&]|$)/ then reject_dict(200)
+request if ${meituanfood} == true && ${url} ~= /^https?:\/\/wmapi\.meituan\.com\/api\/v\d+\/(?:openscreen|startpicture)(?:[?\/]|$)/ then reject_dict(200)
+
+# --- 大众点评 ---
+# 接口参考：https://github.com/haixinn/loon/blob/main/dzdp.plugin
+request if ${dianping} == true && ${url} ~= /^https?:\/\/mapi\.dianping\.com\/mapi\/operating\/loadsplashconfig(?:[?\/]|$)/ then reject_dict(200)
+
+# --- 百度地图 ---
+# 接口参考：https://github.com/ihxperfect/loon-plugin/blob/main/startingad.plugin
+request if ${baidumap} == true && ${url} ~= /^https?:\/\/dss0\.bdstatic\.com\/(?:[^?]*\/)?tam-ogel\/[^?]+\.(?:jpg|mp4)(?:\?|$)/i then reject(200)
+
+# --- 腾讯地图 ---
+# 接口参考：https://github.com/intsingZ/Loon (奶思去广告)
+request if ${qqmap} == true && ${url} ~= /^https?:\/\/4gimg\.map\.qq\.com\/mwaSplash\// then reject(200)
+
+# --- QQ音乐 ---
+# 接口参考：https://github.com/intsingZ/Loon (奶思去广告)
+# 不屏蔽其他腾讯服务或音乐资源。
+request if ${qqmusic} == true && ${url} ~= /^https?:\/\/y\.gtimg\.cn\/music\/common\/upload\/t_splash_info\// then reject(200)
+
+# --- Keep ---
+# 接口参考：https://github.com/ihxperfect/loon-plugin/blob/main/startingad.plugin
+request if ${keep} == true && ${url} ~= /^https?:\/\/api\.gotokeep\.com\/ads\/v1\/ads\/preload(?:[?\/]|$)/ then reject_dict(200)
+
+# --- 去哪儿旅行 ---
+# 接口参考：https://github.com/ihxperfect/loon-plugin/blob/main/startingad.plugin
+request if ${qunar} == true && ${url} ~= /^https?:\/\/homefront\.qunar\.com\/front\/splash\/ad(?:[?\/]|$)/ then reject_dict(200)
+
+# --- 铁路12306 ---
+# 接口参考：https://github.com/ihxperfect/loon-plugin/blob/main/startingad.plugin
+# 仅处理广告专用主机，绝不包含购票、账户或余票主机。
+request if ${railway} == true && ${url} ~= /^https?:\/\/ad\.12306\.cn(?:[\/?]|$)/ then reject(200)
+
+# --- 肯德基 ---
+# 接口参考：https://github.com/ihxperfect/loon-plugin/blob/main/startingad.plugin
+request if ${kfc} == true && ${url} ~= /^https?:\/\/res\.kfc\.com\.cn\/advertisement\// then reject(200)
+
+# --- 中国移动（试验，默认关闭） ---
+# 接口参考：https://github.com/aoomee/Loon-Adblock-Plugins/blob/main/plugins/cmcc.plugin
+# 目录可能包含其他活动资源；确认需要再开启。
+request if ${cmcc} == true && ${url} ~= /^https?:\/\/res\.app\.coc\.10086\.cn\/qwhdcdn_cmcc-cs_cn\/prd-mgcenter\// then reject(200)
+
+[MitM]
+hostname = home.mi.com, www.meituan.com, wmapi.meituan.com, mapi.dianping.com, dss0.bdstatic.com, 4gimg.map.qq.com, y.gtimg.cn, api.gotokeep.com, homefront.qunar.com, ad.12306.cn, res.kfc.com.cn, res.app.coc.10086.cn
